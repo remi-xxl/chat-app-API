@@ -1,0 +1,46 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:15
+    container_name: chat-api-db
+    restart: always
+    environment:
+      POSTGRES_USER: remi
+      POSTGRES_PASSWORD: secret325
+      POSTGRES_DB: chat-app
+    ports:
+      - "5439:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: chat-admin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: chatexample@local.com
+      PGADMIN_DEFAULT_PASSWORD: simple123
+    ports:
+      - "5059:80"
+    depends_on:
+      - db
+
+  app:
+    build: .
+    container_name: chat-api
+    restart: always
+    command: npm run start:dev
+    ports:
+      - "6222:6666" 
+    volumes:
+      - .:/usr/src/app
+      - /usr/src/app/node_modules
+    environment:
+      DATABASE_URL: "postgresql://remi:secret325@db:5432/chat-app?schema=public"
+      PORT: 3000
+    depends_on:
+      - db
+
+volumes:
+  postgres_data:
