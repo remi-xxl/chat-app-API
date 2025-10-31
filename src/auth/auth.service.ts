@@ -1,6 +1,7 @@
 import {
   ForbiddenException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -9,13 +10,15 @@ import * as argon2 from 'argon2';
 import { ConfigService } from '@nestjs/config';
 import { LoginDto } from './dto/login.dto';
 import { JwtService } from '@nestjs/jwt';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @Injectable()
 export class AuthService {
   constructor(
     private prisma: PrismaService,
     private config: ConfigService,
-    private jwtService: JwtService,
+    private jwt: JwtService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -55,6 +58,44 @@ export class AuthService {
       },
     };
   }
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: {email: dto.email}
+    })
+    if(!user) throw new NotFoundException('user not found')
+
+     const resetToken = await this.jwt.signAsync(
+      {sub: user.id, email: user.email},
+      {expiresIn: '5m', secret: process.env.JWT_SECRET,},
+     )
+     return {
+      message: 'password reset token genegrated',
+      resetToken
+     };
+  }
+  async resetPassword( dto: ResetPasswordDto) {
+    console.log('DTO received:', dto);
+ try{
+ const payload = await this.jwt.verifyAsync(dto.token, {
+  secret: process.env.JWT_SECRET,
+ });
+ console.log('JWT_SECRET:', process.env.JWT_SECRET);
+
+ const userId = payload.sub;
+
+ const hash = await argon2.hash(dto.newPassword)
+
+ await this.prisma.user.update({
+ where: {id: userId},
+ data: {password: hash},
+ })
+ return {message: 'password reset successsfully'}
+ }catch (err) {
+  console.error('JWT verify error:', err.message);
+ throw new ForbiddenException('invalid or expired token')
+ }
+  }
+
 
   async signToken(
     userId: number,
@@ -67,7 +108,7 @@ export class AuthService {
       role,
     };
     const secret = this.config.get<string>('JWT_SECRET');
-    const token = await this.jwtService.signAsync(payload, {
+    const token = await this.jwt.signAsync(payload, {
       expiresIn: '7d',
       secret: secret,
     });

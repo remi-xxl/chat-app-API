@@ -7,20 +7,20 @@ import { ChangeRoleDto } from './dto/changeRole.dto';
 import { Role } from '../auth/enums/role.enum';
 import { JwtAuthGuard } from 'src/auth/guards/jwt.auth.gaurd';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import {  SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 
 @Controller('user')
-@UseGuards(JwtAuthGuard, RolesGuard, ThrottlerGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class UserController {
     constructor( private userService: UserService) {}
     
-    
+    //  @Throttle({ default : { limit: 2, ttl: 10}}) // 
     @Get('me')
     getProfile(@GetUser('sub') userId: number){
      return this.userService.getProfile(userId)
     }
 
-   
+    @SkipThrottle()
     @Get('allusers')
     @Roles(Role.ADMIN)
     getAllUser() {
